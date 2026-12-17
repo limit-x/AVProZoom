@@ -39,7 +39,7 @@
 1. 完全退出游戏（包括 Steam 里的进程）。
 2. 双击项目根目录的 **`install.bat`**。
 
-脚本会自动在 Steam 库（注册表 + `libraryfolders.vdf`）中查找名为 `你好！我们还有场恋爱没谈` 的游戏目录：
+脚本会自动在 Steam 库（注册表 + `libraryfolders.vdf`）以及 Epic Games（Epic Games Launcher 清单：`%ProgramData%\Epic\EpicGamesLauncher\Data\Manifests`、`%LOCALAPPDATA%\EpicGamesLauncher\Saved\Manifests`、`%LOCALAPPDATA%\com.epicgames.eglv2\import-scan\v1-items`，以及 `C:\Program Files\Epic Games` 默认安装目录）中查找名为 `你好！我们还有场恋爱没谈` 的游戏目录：
 
 - 找到 1 个直接安装；找到多个时列出编号选择；
 - 找不到时把游戏根目录（包含 `你好！我们还有场恋爱没谈.exe` 和 `*_Data` 文件夹）拖进窗口或粘贴路径后回车；
