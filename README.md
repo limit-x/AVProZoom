@@ -2,7 +2,9 @@
 
 作者：limit-x（GitHub：https://github.com/limit-x/AVProZoom）
 
-给 Unity + AVProVideo 互动影游加上“鼠标滚轮缩放 / 放大后左键拖拽平移 / 右键复位”的便携 Mod。首个适配并验证的游戏是《你好！我们还有场恋爱没谈》（Steam AppID 3167180）。
+为《你好！我们还有场恋爱没谈》（Steam AppID 3167180）做的“鼠标滚轮缩放 / 放大后左键拖拽平移 / 右键复位”Mod。
+
+> **本项目不是通用 Mod**：它是针对这一款游戏（Unity 2021.3 Mono + AVProVideo 的 `DisplayUGUI` 显示链路，以及该作 `PlayForm` / `PlayVideoForm` 的点击呼出控制条逻辑）专门适配并验证的。不同影游的引擎、播放器、UI 层级和输入实现各不相同，**本插件不对其他游戏做可用性承诺**；即使同为 Unity Mono + AVProVideo，也可能需要逐游戏调整或重写（例如《你好！我们还有场恋爱没谈-番外篇》是 Unity 2022 IL2CPP + HybridCLR，已单独建立项目 [`AVProZoom-IL2CPP`](https://github.com/limit-x/AVProZoom-IL2CPP)）。
 
 - 不改游戏原文件、不动视频文件、不改游戏脚本；只给视频显示组件 `DisplayUGUI` 换一个采样窗口 `uvRect`。
 - 缩放只作用于视频画面本身，UI、按钮、聊天、字幕不受影响。
@@ -25,8 +27,9 @@
 | Windows 11 x64，Intel CPU（Core Ultra 5 225H / Arc 130T 核显） | 已实机验证：《你好！我们还有场恋爱没谈》Steam 版 v1.1.0，Unity 2021.3.22f1 Mono，AVProVideo 3.2.0 |
 | Windows x64，AMD CPU | 预期可用：插件是纯托管 IL，无任何 cpu vendor / 指令集 / 显卡判断；BepInEx 的 Windows 加载器是通用 x64。开发机没有 AMD 平台，未实机测试 |
 | macOS（Intel / Apple Silicon） | 插件 DLL 是同一份跨平台托管代码；仓库附带 BepInEx 5.4.23.6 `macos_universal`（`libdoorstop.dylib` 含 x86_64 / arm64 / arm64e）和 `scripts/install_mac.sh`。开发机只有 Windows，**macOS 路径未实机验证** |
-| 其他 Unity Mono + AVProVideo 游戏 | 理论上可用（安装脚本可手动指定任意 Mono + AVProVideo 游戏目录），但各游戏 UI 层级 / 遮罩 / 按键占用不同，需自行测试 |
-| Unity IL2CPP 游戏（如本作番外篇、Five Hearts 2 等） | 暂不支持：需要 BepInEx 6 IL2CPP / Il2CppInterop 单独适配 |
+| 其他 Unity Mono + AVProVideo 游戏 | **不保证适用（本项目非通用）**：按本作适配，未对其他游戏验证。即使同为 AVProVideo，DisplayUGUI 所在 Canvas / 遮罩、点击层实现、输入占用、播放器版本都可能不同，需自行验证或单独适配，不要直接套用 |
+| 《你好！我们还有场恋爱没谈-番外篇》 | 请使用单独项目 [`AVProZoom-IL2CPP`](https://github.com/limit-x/AVProZoom-IL2CPP)（Unity 2022 IL2CPP + HybridCLR，BepInEx 6）；本插件不适用 |
+| 其他 Unity IL2CPP 游戏（如 Five Hearts 2 等） | 不支持：需要 BepInEx 6 IL2CPP / Il2CppInterop 单独适配 |
 | 不是 AVProVideo 的游戏（Unity VideoPlayer、Electron 等） | 不支持 |
 
 游戏更新如果改了 `DisplayUGUI` 的接口，日志会记录 `Bind failed` 并自动禁用缩放，不会让游戏崩溃。
