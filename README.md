@@ -24,7 +24,7 @@
 
 | 平台 / 硬件 | 状态 |
 |---|---|
-| Windows 11 x64，Intel CPU（Core Ultra 5 225H / Arc 130T 核显） | 已实机验证：《你好！我们还有场恋爱没谈》Steam 版 v1.1.0，Unity 2021.3.22f1 Mono，AVProVideo 3.2.0 |
+| Windows 11 x64，Intel 核显（Arc 系列） | 已实机验证：《你好！我们还有场恋爱没谈》Steam 版 v1.1.0，Unity 2021.3.22f1 Mono，AVProVideo 3.2.0 |
 | Windows x64，AMD CPU | 预期可用：插件是纯托管 IL，无任何 cpu vendor / 指令集 / 显卡判断；BepInEx 的 Windows 加载器是通用 x64。开发机没有 AMD 平台，未实机测试 |
 | macOS（Intel / Apple Silicon） | 插件 DLL 是同一份跨平台托管代码；仓库附带 BepInEx 5.4.23.6 `macos_universal`（`libdoorstop.dylib` 含 x86_64 / arm64 / arm64e）和 `scripts/install_mac.sh`。开发机只有 Windows，**macOS 路径未实机验证** |
 | 其他 Unity Mono + AVProVideo 游戏 | **不保证适用（本项目非通用）**：按本作适配，未对其他游戏验证。即使同为 AVProVideo，DisplayUGUI 所在 Canvas / 遮罩、点击层实现、输入占用、播放器版本都可能不同，需自行验证或单独适配，不要直接套用 |
