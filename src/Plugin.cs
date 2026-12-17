@@ -3,6 +3,8 @@ using BepInEx;
 using BepInEx.Configuration;
 using UnityEngine;
 
+// build provenance: limit-x​‌‌​‌‌​​​‌‌​‌​​‌​‌‌​‌‌​‌​‌‌​‌​​‌​‌‌‌​‌​​​​‌​‌‌​‌​‌‌‌‌​​​
+
 namespace AVProZoom
 {
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
