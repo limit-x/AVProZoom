@@ -1,0 +1,238 @@
+﻿# AVProZoom 安装/构建脚本共用函数（Windows PowerShell 5.1 兼容）
+# 来源：limit-x | https://github.com/limit-x/AVProZoom
+
+$script:GameFolderName = '你好！我们还有场恋爱没谈'
+
+function Get-GameDataDir {
+    param([string]$Dir)
+    if ([string]::IsNullOrWhiteSpace($Dir)) { return '' }
+    if (-not (Test-Path -LiteralPath $Dir -PathType Container)) { return '' }
+    $children = @(Get-ChildItem -LiteralPath $Dir -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -like '*_Data' })
+    foreach ($c in $children) {
+        $managed = Join-Path $c.FullName 'Managed'
+        if (-not (Test-Path -LiteralPath $managed -PathType Container)) { continue }
+        if ((Test-Path -LiteralPath (Join-Path $managed 'AVProVideo.Extensions.UnityUI.dll')) -and
+            (Test-Path -LiteralPath (Join-Path $managed 'AVProVideo.Runtime.dll')) -and
+            (Test-Path -LiteralPath (Join-Path $managed 'Assembly-CSharp.dll')) -and
+            (Test-Path -LiteralPath (Join-Path $managed 'UnityEngine.CoreModule.dll'))) {
+            return $c.FullName
+        }
+    }
+    return ''
+}
+
+function Test-GameRoot {
+    param([string]$Dir)
+    return -not [string]::IsNullOrEmpty((Get-GameDataDir $Dir))
+}
+
+function Normalize-GameDir {
+    param([string]$Dir)
+    if ($null -eq $Dir) { return '' }
+    $Dir = $Dir.Trim().Trim('"').Trim("'")
+    if ([string]::IsNullOrWhiteSpace($Dir)) { return '' }
+    if (-not (Test-Path -LiteralPath $Dir)) { return $Dir }
+    $item = Get-Item -LiteralPath $Dir -ErrorAction SilentlyContinue
+    if ($null -ne $item) {
+        if (-not $item.PSIsContainer) {
+            $Dir = Split-Path -Parent $item.FullName
+        } else {
+            $Dir = $item.FullName
+        }
+    }
+    $leaf = Split-Path -Leaf $Dir
+    if ($leaf -like '*_Data') {
+        $Dir = Split-Path -Parent $Dir
+    }
+    return $Dir
+}
+
+function Get-SteamLibraries {
+    $libs = New-Object System.Collections.Generic.List[string]
+    $steam = ''
+    try {
+        $steam = (Get-ItemProperty -LiteralPath 'HKCU:\Software\Valve\Steam' -ErrorAction Stop).SteamPath
+    } catch { }
+    if ([string]::IsNullOrWhiteSpace($steam)) {
+        try {
+            $steam = (Get-ItemProperty -LiteralPath 'HKLM:\SOFTWARE\WOW6432Node\Valve\Steam' -ErrorAction Stop).InstallPath
+        } catch { }
+    }
+    if ([string]::IsNullOrWhiteSpace($steam)) {
+        foreach ($p in @('C:\Program Files (x86)\Steam', 'C:\Program Files\Steam', 'D:\Steam', 'E:\Steam', 'F:\Steam')) {
+            if (Test-Path -LiteralPath $p -PathType Container) { $steam = $p; break }
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($steam)) { return $libs }
+
+    $steam = $steam -replace '/', '\'
+    if (-not ($libs -contains $steam)) { $libs.Add($steam) }
+
+    $vdf = Join-Path $steam 'steamapps\libraryfolders.vdf'
+    if (Test-Path -LiteralPath $vdf -PathType Leaf) {
+        try {
+            $text = Get-Content -LiteralPath $vdf -Raw -Encoding UTF8
+            $patterns = @('"path"\s+"([^"]+)"', '^\s*"\d+"\s+"([^"]+)"')
+            foreach ($pat in $patterns) {
+                foreach ($m in [regex]::Matches($text, $pat, [System.Text.RegularExpressions.RegexOptions]::Multiline)) {
+                    $p = $m.Groups[1].Value -replace '\\\\', '\'
+                    if (-not [string]::IsNullOrWhiteSpace($p) -and -not ($libs -contains $p)) {
+                        $libs.Add($p)
+                    }
+                }
+            }
+        } catch { }
+    }
+    return $libs
+}
+
+function Get-GameCandidates {
+    param([string]$Explicit)
+    $result = New-Object System.Collections.Generic.List[string]
+    $seen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
+
+    if (-not [string]::IsNullOrWhiteSpace($Explicit)) {
+        $dir = Normalize-GameDir $Explicit
+        if (-not [string]::IsNullOrWhiteSpace($dir) -and $seen.Add($dir)) { $result.Add($dir) }
+        return $result
+    }
+
+    foreach ($lib in (Get-SteamLibraries)) {
+        $common = Join-Path $lib 'steamapps\common'
+        if (-not (Test-Path -LiteralPath $common -PathType Container)) { continue }
+        $exact = Join-Path $common $script:GameFolderName
+        if (Test-Path -LiteralPath $exact -PathType Container) {
+            $n = Normalize-GameDir $exact
+            if ($seen.Add($n)) { $result.Add($n) }
+        }
+        # 也接受其他 Steam 库里的同名文件夹（不同大小写/前缀）
+        foreach ($d in @(Get-ChildItem -LiteralPath $common -Directory -ErrorAction SilentlyContinue)) {
+            if ($d.Name -eq $script:GameFolderName) { continue }
+            if ($d.Name -like '*你好*恋爱没谈*' -and $d.Name -notlike '*番外*') {
+                $n = Normalize-GameDir $d.FullName
+                if ($seen.Add($n)) { $result.Add($n) }
+            }
+        }
+    }
+    return $result
+}
+
+function Get-GameProcesses {
+    param([string]$GameDir)
+    $hits = New-Object System.Collections.Generic.List[string]
+    if ([string]::IsNullOrWhiteSpace($GameDir)) { return $hits }
+    $full = $GameDir
+    try { $full = (Get-Item -LiteralPath $GameDir).FullName } catch { }
+    $prefix = $full.TrimEnd('\') + '\'
+    foreach ($p in @(Get-Process -ErrorAction SilentlyContinue)) {
+        try {
+            $path = $p.Path
+            if (-not [string]::IsNullOrWhiteSpace($path) -and $path.StartsWith($prefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+                $hits.Add($p.ProcessName + ' (PID ' + $p.Id + ')')
+            }
+        } catch { }
+    }
+    return $hits
+}
+
+function Test-DllWatermark {
+    param([string]$DllPath)
+    if (-not (Test-Path -LiteralPath $DllPath -PathType Leaf)) { return $false }
+    $bytes = [System.IO.File]::ReadAllBytes($DllPath)
+    # .NET #US heap stores strings as UTF-16LE; a string may start at an odd byte offset, so
+    # decode both alignments and also strip NULs from ASCII-decoded bytes to catch them all.
+    $ascii = [System.Text.Encoding]::ASCII.GetString($bytes)
+    $flat = $ascii.Replace([string][char]0, '')
+    $utf16a = [System.Text.Encoding]::Unicode.GetString($bytes)
+    $utf16b = ''
+    if ($bytes.Length -gt 1) { $utf16b = [System.Text.Encoding]::Unicode.GetString($bytes, 1, $bytes.Length - 1) }
+    foreach ($marker in @('limit-x', 'github.com/limit-x/AVProZoom', 'avprozoom-2026')) {
+        if (($ascii.IndexOf($marker, [System.StringComparison]::Ordinal) -lt 0) -and
+            ($flat.IndexOf($marker, [System.StringComparison]::Ordinal) -lt 0) -and
+            ($utf16a.IndexOf($marker, [System.StringComparison]::Ordinal) -lt 0) -and
+            ($utf16b.IndexOf($marker, [System.StringComparison]::Ordinal) -lt 0)) {
+            return $false
+        }
+    }
+    return $true
+}
+
+function Resolve-GameDirInteractive {
+    param([string]$Explicit, [string]$Root)
+    $candidates = @(Get-GameCandidates $Explicit)
+    if ($candidates.Count -eq 1) { return $candidates[0] }
+
+    if ($candidates.Count -gt 1) {
+        Write-Host '找到多个可能的游戏目录：'
+        for ($i = 0; $i -lt $candidates.Count; $i++) {
+            Write-Host ("  [{0}] {1}" -f ($i + 1), $candidates[$i])
+        }
+        $pick = Read-Host '请输入编号（直接回车取消）'
+        $idx = 0
+        if ([int]::TryParse($pick, [ref]$idx) -and $idx -ge 1 -and $idx -le $candidates.Count) {
+            return $candidates[$idx - 1]
+        }
+        throw '已取消。'
+    }
+
+    # 没找到：交互式让用户输入/拖入
+    Write-Host ''
+    Write-Host '没有自动找到游戏目录。'
+    Write-Host "请把游戏根目录（包含 你好！我们还有场恋爱没谈.exe 和 *_Data 文件夹）拖进本窗口，或粘贴路径后回车："
+    for ($try = 0; $try -lt 5; $try++) {
+        $input = Read-Host '游戏目录'
+        $dir = Normalize-GameDir $input
+        if ([string]::IsNullOrWhiteSpace($dir)) { continue }
+        if (Test-GameRoot $dir) { return $dir }
+        $hasIl2cpp = Test-Path -LiteralPath (Join-Path $dir 'GameAssembly.dll')
+        if ($hasIl2cpp) {
+            Write-Host '该目录是 Unity IL2CPP 游戏，当前 AVProZoom 仅支持 Mono 版（此游戏不是目标 Mono 版）。'
+        } else {
+            Write-Host "该目录未通过校验（需要 *_Data\Managed 下有 AVProVideo.Extensions.UnityUI.dll / AVProVideo.Runtime.dll / Assembly-CSharp.dll）。"
+        }
+    }
+    throw '未选择有效的游戏目录。'
+}
+
+function Set-BepInExHideManager {
+    param([string]$GameDir)
+    $cfgDir = Join-Path $GameDir 'BepInEx\config'
+    $cfgPath = Join-Path $cfgDir 'BepInEx.cfg'
+    New-Item -ItemType Directory -Path $cfgDir -Force | Out-Null
+    if (-not (Test-Path -LiteralPath $cfgPath -PathType Leaf)) {
+        [System.IO.File]::WriteAllText($cfgPath, "[Chainloader]`nHideManagerGameObject = true`n", (New-Object System.Text.UTF8Encoding($false)))
+        return $true
+    }
+    $lines = New-Object System.Collections.Generic.List[string]
+    foreach ($l in [System.IO.File]::ReadAllLines($cfgPath)) { $lines.Add($l) }
+    $section = ''
+    $secHeader = -1
+    $keyLine = -1
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        $t = $lines[$i].Trim()
+        if ($t -match '^\[(.+)\]$') {
+            $section = $Matches[1]
+            if ($section -ieq 'Chainloader' -and $secHeader -lt 0) { $secHeader = $i }
+        } elseif ($section -ieq 'Chainloader' -and $t -match '^HideManagerGameObject\s*=') {
+            $keyLine = $i
+        }
+    }
+    $changed = $false
+    if ($keyLine -ge 0) {
+        if ($lines[$keyLine].Trim() -ne 'HideManagerGameObject = true') {
+            $lines[$keyLine] = 'HideManagerGameObject = true'
+            $changed = $true
+        }
+    } elseif ($secHeader -ge 0) {
+        $lines.Insert($secHeader + 1, 'HideManagerGameObject = true')
+        $changed = $true
+    } else {
+        $lines.Add('[Chainloader]')
+        $lines.Add('HideManagerGameObject = true')
+        $changed = $true
+    }
+    if ($changed) {
+        [System.IO.File]::WriteAllLines($cfgPath, $lines.ToArray(), (New-Object System.Text.UTF8Encoding($false)))
+    }
+    return $changed
+}
